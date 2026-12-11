@@ -802,7 +802,7 @@ textarea.notes {
   .tr .cells {
     grid-column: 1/-1;
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(var(--cols, 6), 1fr);
     gap: 4px
   }
 
@@ -858,7 +858,56 @@ textarea.notes {
 }
 
 html {
-  background: var(--bg)
+  font-size: 16.5px
+}
+
+.tr {
+  grid-template-columns: 42px minmax(190px, 1fr) repeat(var(--cols, 6), 82px);
+  padding: 9px 14px
+}
+
+.tr .nm {
+  font-size: 1rem;
+  font-weight: 650;
+  color: #e9ffef
+}
+
+.tr .no {
+  font-size: .9rem;
+  color: #b7dcc4
+}
+
+.cell {
+  height: 46px
+}
+
+.nav-i {
+  font-size: .92rem
+}
+
+.grp b {
+  font-size: .95rem
+}
+
+.lv input[type=checkbox] {
+  width: 22px;
+  height: 22px;
+  accent-color: #39ff78
+}
+
+.tag.late {
+  background: #ff5c5c;
+  color: #1a0505
+}
+
+.tag.due {
+  background: #f5c451;
+  color: #1a1404
+}
+
+.tag.ok {
+  background: #39ff78;
+  color: #041007
 }
 
 body {
@@ -1139,29 +1188,44 @@ textarea {
 
 .cell {
   background: #080e09;
-  border-color: #203626;
-  border-radius: 4px;
-  color: var(--mute)
+  border: 2px solid #3d6b4a;
+  border-radius: 6px;
+  color: #c8ecd4;
+  font-size: .82rem;
+  font-weight: 700
 }
 
 .cell:hover {
-  border-color: var(--accent)
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(57, 255, 120, .25)
 }
 
-.cell.done,
-.cell.late,
+.cell.done {
+  background: #39ff78;
+  border-color: #39ff78;
+  color: #041007
+}
+
 .cell.due {
-  background: #102719;
-  border-color: #244b30;
-  color: var(--accent)
+  background: #f5c451;
+  border-color: #f5c451;
+  color: #1a1404
+}
+
+.cell.late {
+  background: #ff5c5c;
+  border-color: #ff5c5c;
+  color: #1a0505
 }
 
 .cell.next {
-  border-color: #438b55
+  border-color: #7dffb0;
+  border-style: dashed;
+  color: #e7ffe9
 }
 
 .cell.lock {
-  opacity: .3
+  opacity: .55
 }
 
 .lv,
@@ -1422,4 +1486,30 @@ textarea {
     align-items: flex-start;
     flex-direction: column
   }
+
+  .tr {
+    grid-template-columns: 26px 1fr
+  }
+}
+
+.nav-i {
+  font-size: .95rem;
+  color: #d4f5de
+}
+
+.brand strong {
+  font-size: 1rem
+}
+
+.top h1 {
+  font-size: 1.28rem
+}
+
+.due-row .nm b,
+.lv .t {
+  font-size: .95rem
+}
+
+.guide table {
+  font-size: .95rem
 }

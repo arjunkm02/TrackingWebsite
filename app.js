@@ -13,6 +13,53 @@ function build(plan) {
   });
   return out;
 }
+function buildCurrentAffairs() {
+  const months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+  const wds = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const days = [];
+  const cursor = new Date(2027, 0, 1);
+  const end = new Date(2027, 11, 31);
+  while (cursor <= end) {
+    days.push({
+      y: cursor.getFullYear(),
+      m: cursor.getMonth(),
+      d: cursor.getDate(),
+      wd: cursor.getDay(),
+    });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  const label = (x) => `${pad(x.d)} ${months[x.m]} ${x.y} · ${wds[x.wd]}`;
+  const ymdOf = (x) => `${x.y}-${pad(x.m + 1)}-${pad(x.d)}`;
+  const rows = days.map(label);
+  const L = [];
+  const gaps = [];
+  let start = 0;
+  days.forEach((day, i) => {
+    const last = i === days.length - 1;
+    if (day.wd !== 0 && !last) return;
+    const chunk = days.slice(start, i + 1);
+    const sun = day.wd === 0 ? day : { y: 2028, m: 0, d: 3, wd: 0 };
+    const scope = `Sunday class · ${pad(sun.d)} ${months[sun.m]} ${sun.y} · revise ${label(chunk[0])} to ${label(chunk[chunk.length - 1])}`;
+    L.push([i + 1, i + 1, 0, scope, ymdOf(sun)]);
+    gaps.push(7);
+    start = i + 1;
+  });
+  return { rows, L, gaps };
+}
+const CA = buildCurrentAffairs();
 const SUBJECTS = [
   {
     id: "ga",
@@ -254,8 +301,19 @@ const SUBJECTS = [
     ],
     gaps: [1, 7, 15, 15, 20, 20, 20, 30],
   },
+  {
+    id: "ca",
+    name: "Current Affairs 2027",
+    short: "Current Affairs",
+    unit: "Days",
+    stages: 3,
+    rows: CA.rows,
+    L: CA.L,
+    gaps: CA.gaps,
+  },
 ];
 SUBJECTS.forEach((s) => {
+  if (!s.stages) s.stages = 6;
   s.rows = s.rows.map((name, i) => ({ n: i + 1, name }));
   s.blocks = [];
   let start = 1;
@@ -263,7 +321,14 @@ SUBJECTS.forEach((s) => {
     s.blocks.push({
       from: start,
       to: l[0],
-      L: { lv: i + 1, top: l[1], qs: l[2], scope: l[3], gap: s.gaps[i] },
+      L: {
+        lv: i + 1,
+        top: l[1],
+        qs: l[2],
+        scope: l[3],
+        gap: s.gaps[i],
+        sunday: l[4] || "",
+      },
     });
     start = l[0] + 1;
   });
@@ -374,7 +439,8 @@ const setL = (s, lv, o) => {
 // next pending stage for a row: {st, due|null}
 function nextOf(s, n) {
   const r = getR(s, n);
-  for (let st = 1; st <= 6; st++)
+  const max = s.stages || 6;
+  for (let st = 1; st <= max; st++)
     if (!r[st]) {
       if (st === 1) return { st, due: null };
       return { st, due: addDays(r[st - 1], GAPS[st - 1]) };
@@ -395,17 +461,27 @@ function rowStatus(s, n) {
 }
 // L checkpoint readiness
 function lInfo(s, b) {
+  if (!b.L.qs && b.L.sunday) {
+    return {
+      have: 0,
+      need: 0,
+      ready: today() >= b.L.sunday,
+      suggest: b.L.sunday,
+      revision: true,
+    };
+  }
+  const max = s.stages || 6;
   const inScope = s.rows.filter((r) => r.n <= b.to);
-  const done6 = inScope.filter((r) => getR(s, r.n)[6]);
+  const doneLast = inScope.filter((r) => getR(s, r.n)[max]);
   const info = {
-    have: done6.length,
+    have: doneLast.length,
     need: inScope.length,
-    ready: done6.length === inScope.length,
+    ready: doneLast.length === inScope.length,
     suggest: null,
   };
   if (info.ready) {
-    let base = done6
-      .map((r) => getR(s, r.n)[6])
+    let base = doneLast
+      .map((r) => getR(s, r.n)[max])
       .sort()
       .pop();
     if (b.L.lv === 1) info.suggest = addDays(base, 1);
@@ -418,22 +494,23 @@ function lInfo(s, b) {
   return info;
 }
 function stats(s) {
+  const max = s.stages || 6;
   let steps = 0,
     mastered = 0;
-  const per = [0, 0, 0, 0, 0, 0];
+  const per = Array(max).fill(0);
   let due = 0,
     late = 0,
     started = 0;
   s.rows.forEach((r) => {
     const o = getR(s, r.n);
     let c = 0;
-    for (let i = 1; i <= 6; i++)
+    for (let i = 1; i <= max; i++)
       if (o[i]) {
         steps++;
         per[i - 1]++;
         c++;
       }
-    if (c === 6) mastered++;
+    if (c === max) mastered++;
     if (c) started++;
     const st = rowStatus(s, r.n);
     if (st === "due") due++;
@@ -442,7 +519,7 @@ function stats(s) {
   const lDone = s.blocks.filter((b) => getL(s, b.L.lv).done).length;
   return {
     steps,
-    total: s.rows.length * 6,
+    total: s.rows.length * max,
     mastered,
     per,
     due,
@@ -536,7 +613,7 @@ function renderHome() {
     <div class="eyebrow"><span class="status-dot"></span> SYSTEM ONLINE / BANKING PREP</div>
     <h2>Preparation <em>dashboard</em></h2>
     <p>Your revision command centre. Track completed work, monitor every subject, and clear the next pending revision.</p>
-    <div class="hero-meta"><span>R1–R6 SPACED REVISION</span><span>${rows} TRACKED SUBTOPICS</span><span>${lTot} L-LEVEL CHECKPOINTS</span></div>
+    <div class="hero-meta"><span>R1–R6 + CA R1–R3</span><span>${rows} TRACKED SUBTOPICS</span><span>${lTot} L-LEVEL CHECKPOINTS</span></div>
   </section>
   <div class="home-section-head"><div><div class="eyebrow">01 / OVERVIEW</div><h2>Current status</h2></div><span class="sub">Live from your tracker</span></div>
   <div class="grid g4 home-stats">
@@ -548,7 +625,7 @@ function renderHome() {
   <div class="home-section-head"><div><div class="eyebrow">02 / EXECUTION QUEUE</div><h2>Next actions</h2></div><span class="sub">${dueList.length + lReady.length} items need attention</span></div>
   <div class="row-list">
     ${!dueList.length && !lReady.length ? `<div class="empty">No revisions or checkpoints due. Keep the sequence moving by opening a subject and completing its next pending step.</div>` : ""}
-    ${lReady.map(({ s, b, i }) => `<div class="due-row"><span class="tag rd">L${b.L.lv}</span><div class="nm"><b>${esc(s.short)} · L${b.L.lv} checkpoint (${b.L.qs} Qs)</b><div>${esc(b.L.scope)}${i.suggest < today() ? ` · suggested ${short(i.suggest)}` : ""}</div></div><button class="done-btn" data-go="${s.id}">Open subject</button></div>`).join("")}
+    ${lReady.map(({ s, b, i }) => `<div class="due-row"><span class="tag rd">L${b.L.lv}</span><div class="nm"><b>${esc(s.short)} · L${b.L.lv}${b.L.qs ? ` checkpoint (${b.L.qs} Qs)` : " Sunday revision"}</b><div>${esc(b.L.scope)}${i.suggest < today() ? ` · suggested ${short(i.suggest)}` : ""}</div></div><button class="done-btn" data-go="${s.id}">Open subject</button></div>`).join("")}
     ${dueList
       .slice(0, 40)
       .map(({ s, r, nx }) => {
@@ -581,8 +658,9 @@ function cellHTML(s, r) {
   const o = getR(s, r.n),
     nx = nextOf(s, r.n),
     t = today();
+  const max = s.stages || 6;
   let h = "";
-  for (let st = 1; st <= 6; st++) {
+  for (let st = 1; st <= max; st++) {
     let cls = "cell",
       txt = "";
     if (o[st]) {
@@ -601,19 +679,23 @@ function cellHTML(s, r) {
 
 function renderSubject(s) {
   const x = stats(s);
+  const max = s.stages || 6;
   const F = [
     ["all", "All"],
     ["due", "Due"],
     ["pending", "Pending"],
     ["mastered", "Mastered"],
   ];
+  const stageHeads = Array.from({ length: max }, (_, i) => i + 1)
+    .map((i) => `<span style="text-align:center">R${i}</span>`)
+    .join("");
   let h = `<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
     <div style="flex:1;min-width:220px"><div class="bar" style="margin-top:0"><i style="width:${(x.steps / x.total) * 100}%"></i></div>
-    <div class="sub">${x.rows} subtopics · ${x.mastered} mastered · ${x.started} started · ${x.lDone}/${x.lTotal} L quizzes</div></div>
+    <div class="sub">${x.rows} ${s.unit.toLowerCase()} · ${x.mastered} mastered · ${x.started} started · ${x.lDone}/${x.lTotal} L checkpoints · R1–R${max}</div></div>
     <div class="sub">Dashed cell = next revision. <span class="tag due">orange</span> due today · <span class="tag late">red</span> overdue · <span class="tag ok">green</span> done</div></div></div>
-    <div class="tools"><input class="search" id="q" type="search" placeholder="Search subtopics…" value="${esc(ui.q)}" aria-label="Search subtopics">
+    <div class="tools"><input class="search" id="q" type="search" placeholder="Search…" value="${esc(ui.q)}" aria-label="Search">
     <div class="seg">${F.map(([k, l]) => `<button data-f="${k}" aria-pressed="${ui.filter === k}">${l}</button>`).join("")}</div></div>
-    <div class="tbl"><div class="tr head"><span>#</span><span>Subtopic</span>${[1, 2, 3, 4, 5, 6].map((i) => `<span style="text-align:center">R${i}</span>`).join("")}</div>`;
+    <div class="tbl"><div class="tr head" style="--cols:${max}"><span>#</span><span>Subtopic</span>${stageHeads}</div>`;
   const q = ui.q.trim().toLowerCase();
   let shown = 0;
   s.blocks.forEach((b, bi) => {
@@ -631,11 +713,15 @@ function renderSubject(s) {
     if (filtering && !vis.length) return;
     const key = `${s.id}-${bi}`,
       open = filtering || !ui.collapsed[key];
-    h += `<button class="grp" data-grp="${key}" aria-expanded="${open}"><span class="chev">▼</span><b>${esc(s.unit)} 1–${b.L.top === 0 ? "" : b.L.top}${bi ? ` · adds block ${bi + 1}` : ""}</b><span class="sub">rows ${b.from}–${b.to} · ${masteredN}/${rows.length} mastered</span></button>`;
+    const title =
+      b.L.qs === 0
+        ? `L${b.L.lv} · ${esc(rows[0].name)} – ${esc(rows[rows.length - 1].name)}`
+        : `${esc(s.unit)} 1–${b.L.top === 0 ? "" : b.L.top}${bi ? ` · adds block ${bi + 1}` : ""}`;
+    h += `<button class="grp" data-grp="${key}" aria-expanded="${open}"><span class="chev">▼</span><b>${title}</b><span class="sub">rows ${b.from}–${b.to} · ${masteredN}/${rows.length} mastered</span></button>`;
     if (open) {
       vis.forEach((r) => {
         shown++;
-        h += `<div class="tr ${nextOf(s, r.n) ? "" : "full"}"><span class="no">${r.n}</span><span class="nm">${esc(r.name)}</span><span class="cells">${cellHTML(s, r)}</span></div>`;
+        h += `<div class="tr ${nextOf(s, r.n) ? "" : "full"}" style="--cols:${max}"><span class="no">${r.n}</span><span class="nm">${esc(r.name)}</span><span class="cells">${cellHTML(s, r)}</span></div>`;
       });
       if (!filtering) h += lHTML(s, b);
     }
@@ -649,15 +735,27 @@ function lHTML(s, b) {
   const L = getL(s, b.L.lv),
     info = lInfo(s, b),
     l = b.L;
+  const revision = !l.qs;
+  const pct =
+    !revision && L.score !== undefined && L.score !== ""
+      ? ` · ${Math.round((L.score / l.qs) * 100)}%`
+      : "";
   const status = L.done
-    ? `<span class="tag ok">Done${L.score !== undefined && L.score !== "" ? ` · ${Math.round((L.score / l.qs) * 100)}%` : ""}</span>`
-    : info.ready
-      ? `<span class="tag rd">Ready${info.suggest ? ` · from ${long(info.suggest)}` : ""}</span>`
-      : `<span class="tag">${info.have}/${info.need} at R6</span>`;
-  return `<div class="lv ${L.done ? "isdone" : ""}"><div><div class="t">L${l.lv} checkpoint · ${s.unit} 1–${l.top} · ${l.qs} Qs ${status}</div>
-    <div class="m">${esc(l.scope)} · ${l.lv === 1 ? "1 day after R6 of included topics" : `${l.gap} days after L${l.lv - 1}, once new topics finish R6`}</div></div>
-    <form data-lform="${s.id}|${l.lv}"><input type="date" name="d" value="${L.date || ""}" aria-label="Quiz date">
-    <input type="number" name="sc" min="0" max="${l.qs}" placeholder="Score" value="${L.score ?? ""}" aria-label="Score"><span class="of">/ ${l.qs}</span>
+    ? `<span class="tag ok">Done${pct}</span>`
+    : revision
+      ? info.ready
+        ? `<span class="tag rd">Revise${info.suggest ? ` · ${long(info.suggest)}` : ""}</span>`
+        : `<span class="tag">Sunday ${info.suggest ? long(info.suggest) : ""}</span>`
+      : info.ready
+        ? `<span class="tag rd">Ready${info.suggest ? ` · from ${long(info.suggest)}` : ""}</span>`
+        : `<span class="tag">${info.have}/${info.need} at R${s.stages || 6}</span>`;
+  const scoreField = revision
+    ? ""
+    : `<input type="number" name="sc" min="0" max="${l.qs}" placeholder="Score" value="${L.score ?? ""}" aria-label="Score"><span class="of">/ ${l.qs}</span>`;
+  return `<div class="lv ${L.done ? "isdone" : ""}"><div><div class="t">${revision ? `L${l.lv} Sunday revision` : `L${l.lv} checkpoint · ${s.unit} 1–${l.top} · ${l.qs} Qs`} ${status}</div>
+    <div class="m">${esc(l.scope)}${revision ? " · revise the whole week in class. No quiz." : ` · ${l.lv === 1 ? "1 day after final R of included topics" : `${l.gap} days after L${l.lv - 1}, once new topics finish final R`}`}</div></div>
+    <form data-lform="${s.id}|${l.lv}"><input type="date" name="d" value="${L.date || ""}" aria-label="${revision ? "Revision date" : "Quiz date"}">
+    ${scoreField}
     <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" name="dn" ${L.done ? "checked" : ""}> Done</label></form></div>`;
 }
 
@@ -670,7 +768,7 @@ function renderGuide() {
     <li>Repair weak concepts and repeated errors within 1–3 days.</li></ul></div>
     <div class="card guide sec"><div class="h2">Cumulative L-level quizzes (one subject only)</div><div class="scroll"><table>
     <tr><th>Subject</th><th>Level</th><th>Covers</th><th>Qs</th><th>Timing</th></tr>
-    ${SUBJECTS.map((s) => s.blocks.map((b, i) => `<tr><td>${i ? "" : `<b>${esc(s.name)}</b>`}</td><td>L${b.L.lv}</td><td>${s.unit} 1–${b.L.top}: ${esc(b.L.scope)} (rows 1–${b.to})</td><td>${b.L.qs}</td><td>${b.L.lv === 1 ? "1 day after R6 completion" : `${b.L.gap} days after L${b.L.lv - 1}`}</td></tr>`).join("")).join("")}</table></div>
+    ${SUBJECTS.map((s) => s.blocks.map((b, i) => `<tr><td>${i ? "" : `<b>${esc(s.name)}</b>`}</td><td>L${b.L.lv}</td><td>${b.L.qs ? `${s.unit} 1–${b.L.top}: ` : ""}${esc(b.L.scope)} (rows 1–${b.to})</td><td>${b.L.qs || "—"}</td><td>${b.L.sunday ? `Sunday class ${long(b.L.sunday)}` : b.L.lv === 1 ? "1 day after final R completion" : `${b.L.gap} days after L${b.L.lv - 1}`}</td></tr>`).join("")).join("")}</table></div>
     <ul><li>L labels show cumulative coverage, not difficulty. Pick difficulty in your quiz app.</li><li>Mixed-subject mocks are reserved for after May 2027.</li></ul></div>`;
 }
 
@@ -800,7 +898,10 @@ document.addEventListener("change", (e) => {
   const [sid, lv] = f.dataset.lform.split("|");
   const s = SUBJECTS.find((x) => x.id === sid);
   const d = f.d.value,
-    sc = f.sc.value === "" ? "" : Math.max(0, Math.min(+f.sc.max, +f.sc.value));
+    sc =
+      !f.sc || f.sc.value === ""
+        ? ""
+        : Math.max(0, Math.min(+f.sc.max, +f.sc.value));
   let done = f.dn.checked;
   if (done && !d) {
     f.d.value = today();
