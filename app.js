@@ -38,23 +38,15 @@ function buildCurrentAffairs() {
     );
     cursor.setDate(cursor.getDate() + 1);
   }
-  // L levels every 15 days, cumulative — same pattern as other subjects
+  // Monthly checkpoints replace the old 53 cumulative L-levels.
   const L = [];
-  const gaps = [];
-  const step = 7;
-  const gapPattern = [1, 7, 15, 15, 20, 20, 25, 25, 30, 30];
-  let to = step;
-  let li = 0;
-  while (to < rows.length) {
-    L.push([to, to, `01 Jan 2027 to day ${to} (${rows[to - 1]})`]);
-    gaps.push(gapPattern[Math.min(li, gapPattern.length - 1)]);
-    to += step;
-    li++;
+  for (let m = 0; m < 12; m++) {
+    const lastDay = new Date(2027, m + 1, 0);
+    const dayOfYear = Math.round((lastDay - new Date(2027, 0, 1)) / 864e5) + 1;
+    const date = `${2027}-${pad(m + 1)}-${pad(lastDay.getDate())}`;
+    L.push([dayOfYear, 0, 0, `${months[m]} 2027 monthly compilation`, date]);
   }
-  // final level covers remaining days through 31 Dec
-  L.push([rows.length, rows.length, `01 Jan 2027 to 31 Dec 2027`]);
-  gaps.push(gapPattern[Math.min(li, gapPattern.length - 1)]);
-  return { rows, L, gaps };
+  return { rows, L, gaps: Array(12).fill(0) };
 }
 const CA = buildCurrentAffairs();
 const SUBJECTS = [
@@ -303,7 +295,7 @@ const SUBJECTS = [
     name: "Current Affairs 2027",
     short: "Current Affairs",
     unit: "Days",
-    stages: 3,
+    stages: 6,
     rows: CA.rows,
     L: CA.L,
     gaps: CA.gaps,
@@ -387,6 +379,12 @@ function save() {
   $("saved").textContent = canSave
     ? "Saved in this browser"
     : "Storage blocked: use Export backup";
+}
+// One-time migration: discard obsolete CA L1–L53 data; daily R history is preserved.
+if (S.caRevisionModel !== 2) {
+  for (let i = 1; i <= 53; i++) delete S.l[`ca-L${i}`];
+  S.caRevisionModel = 2;
+  save();
 }
 
 /* ---------- HELPERS ---------- */
@@ -610,7 +608,7 @@ function renderHome() {
     <div class="eyebrow"><span class="status-dot"></span> SYSTEM ONLINE / BANKING PREP</div>
     <h2>Preparation <em>dashboard</em></h2>
     <p>Your revision command centre. Track completed work, monitor every subject, and clear the next pending revision.</p>
-    <div class="hero-meta"><span>R1–R6 + CA R1–R3</span><span>${rows} TRACKED SUBTOPICS</span><span>${lTot} L-LEVEL CHECKPOINTS</span></div>
+    <div class="hero-meta"><span>Daily R1–R6 · Weekly / Monthly / Quarterly CA</span><span>${rows} TRACKED SUBTOPICS</span><span>${lTot} L-LEVEL CHECKPOINTS</span></div>
   </section>
   <div class="home-section-head"><div><div class="eyebrow">01 / OVERVIEW</div><h2>Current status</h2></div><span class="sub">Live from your tracker</span></div>
   <div class="grid g4 home-stats">
@@ -622,7 +620,7 @@ function renderHome() {
   <div class="home-section-head"><div><div class="eyebrow">02 / EXECUTION QUEUE</div><h2>Next actions</h2></div><span class="sub">${dueList.length + lReady.length} items need attention</span></div>
   <div class="row-list">
     ${!dueList.length && !lReady.length ? `<div class="empty">No revisions or checkpoints due. Keep the sequence moving by opening a subject and completing its next pending step.</div>` : ""}
-    ${lReady.map(({ s, b, i }) => `<div class="due-row"><span class="tag rd">L${b.L.lv}</span><div class="nm"><b>${esc(s.short)} · L${b.L.lv}${b.L.qs ? ` checkpoint (${b.L.qs} Qs)` : " Sunday revision"}</b><div>${esc(b.L.scope)}${i.suggest < today() ? ` · suggested ${short(i.suggest)}` : ""}</div></div><button class="done-btn" data-go="${s.id}">Open subject</button></div>`).join("")}
+    ${lReady.map(({ s, b, i }) => `<div class="due-row"><span class="tag rd">L${b.L.lv}</span><div class="nm"><b>${esc(s.short)} · L${b.L.lv}${s.id === "ca" ? " monthly review" : b.L.qs ? ` checkpoint (${b.L.qs} Qs)` : " Sunday revision"}</b><div>${esc(b.L.scope)}${i.suggest < today() ? ` · suggested ${short(i.suggest)}` : ""}</div></div><button class="done-btn" data-go="${s.id}">Open subject</button></div>`).join("")}
     ${dueList
       .slice(0, 40)
       .map(({ s, r, nx }) => {
@@ -725,7 +723,9 @@ function renderSubject(s) {
   });
   if (!shown && (q || ui.filter !== "all"))
     h += `<div class="empty">No subtopics match.</div>`;
-  return h + `</div>`;
+  h += `</div>`;
+  if (s.id === "ca") h += renderCAReviews();
+  return h;
 }
 
 function lHTML(s, b) {
@@ -749,11 +749,67 @@ function lHTML(s, b) {
   const scoreField = revision
     ? ""
     : `<input type="number" name="sc" min="0" max="${l.qs}" placeholder="Score" value="${L.score ?? ""}" aria-label="Score"><span class="of">/ ${l.qs}</span>`;
-  return `<div class="lv ${L.done ? "isdone" : ""}"><div><div class="t">${revision ? `L${l.lv} Sunday revision` : `L${l.lv} checkpoint · ${s.unit} 1–${l.top} · ${l.qs} Qs`} ${status}</div>
-    <div class="m">${esc(l.scope)}${revision ? " · revise the whole week in class. No quiz." : ` · ${l.lv === 1 ? "1 day after final R of included topics" : `${l.gap} days after L${l.lv - 1}, once new topics finish final R`}`}</div></div>
+  const caMonthly = s.id === "ca";
+  return `<div class="lv ${L.done ? "isdone" : ""}"><div><div class="t">${caMonthly ? `${l.scope} · monthly review` : revision ? `L${l.lv} Sunday revision` : `L${l.lv} checkpoint · ${s.unit} 1–${l.top} · ${l.qs} Qs`} ${status}</div>
+    <div class="m">${esc(l.scope)}${caMonthly ? " · revise the complete monthly PDF, attempt a monthly mock, and update your error list." : revision ? " · revise the whole week in class. No quiz." : ` · ${l.lv === 1 ? "1 day after final R of included topics" : `${l.gap} days after L${l.lv - 1}, once new topics finish final R`}`}</div></div>
     <form data-lform="${s.id}|${l.lv}"><input type="date" name="d" value="${L.date || ""}" aria-label="${revision ? "Revision date" : "Quiz date"}">
     ${scoreField}
     <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" name="dn" ${L.done ? "checked" : ""}> Done</label></form></div>`;
+}
+
+function renderCAReviews() {
+  const weekRows = [];
+  for (let w = 1; w <= 53; w++) {
+    const from = (w - 1) * 7 + 1;
+    if (from > 365) break;
+    const to = Math.min(w * 7, 365);
+    const key = `ca-week-${w}`;
+    const item = S.l[key] || {};
+    const due = new Date(2027, 0, to);
+    const dueLabel = `${pad(due.getDate())} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][due.getMonth()]}`;
+    weekRows.push(
+      `<div class="lv ${item.done ? "isdone" : ""}"><div><div class="t">Week ${w} · Days ${from}–${to} ${item.done ? '<span class="tag ok">Done</span>' : ""}</div><div class="m">Due ${dueLabel} · revise the week's notes and attempt a weekly quiz. Revisit incorrect and guessed answers.</div></div><form data-ca-review="${key}"><input type="date" name="d" value="${item.date || ""}" aria-label="Week ${w} review date"><label style="display:flex;gap:5px;align-items:center"><input type="checkbox" name="dn" ${item.done ? "checked" : ""}> Done</label></form></div>`,
+    );
+  }
+  const checkpoints = [
+    [
+      "ca-quarter-1",
+      "Q1 · Jan–Mar",
+      "31 Mar 2027",
+      "Revise high-priority facts, banking/economy updates, forgotten items and mock mistakes.",
+    ],
+    [
+      "ca-quarter-2",
+      "Q2 · Apr–Jun",
+      "30 Jun 2027",
+      "Revise high-priority facts, banking/economy updates, forgotten items and mock mistakes.",
+    ],
+    [
+      "ca-quarter-3",
+      "Q3 · Jul–Sep",
+      "30 Sep 2027",
+      "Revise high-priority facts, banking/economy updates, forgotten items and mock mistakes.",
+    ],
+    [
+      "ca-quarter-4",
+      "Q4 · Oct–Dec",
+      "31 Dec 2027",
+      "Revise high-priority facts, banking/economy updates, forgotten items and mock mistakes.",
+    ],
+    [
+      "ca-annual",
+      "Annual cumulative revision",
+      "31 Dec 2027",
+      "Final annual revision of important current affairs, weak areas and mock-test error log.",
+    ],
+  ];
+  const checkpointHTML = checkpoints
+    .map(([key, title, due, desc]) => {
+      const item = S.l[key] || {};
+      return `<div class="lv ${item.done ? "isdone" : ""}"><div><div class="t">${title} ${item.done ? '<span class="tag ok">Done</span>' : ""}</div><div class="m">Target ${due} · ${desc}</div></div><form data-ca-review="${key}"><input type="date" name="d" value="${item.date || ""}" aria-label="${title} date"><label style="display:flex;gap:5px;align-items:center"><input type="checkbox" name="dn" ${item.done ? "checked" : ""}> Done</label></form></div>`;
+    })
+    .join("");
+  return `<section class="card guide sec"><div class="h2">Weekly consolidation · 2027</div><p class="sub">One review per week. Consolidate the seven days, take a weekly quiz, and revisit only incorrect, guessed or forgotten facts.</p>${weekRows.join("")}</section><section class="card guide sec"><div class="h2">Quarterly & annual consolidation</div><p class="sub">Use these checkpoints for high-priority revision, weak facts and mock-test analysis—not for rereading every daily note from scratch.</p>${checkpointHTML}</section>`;
 }
 
 function renderGuide() {
@@ -765,7 +821,7 @@ function renderGuide() {
     <li>Repair weak concepts and repeated errors within 1–3 days.</li></ul></div>
     <div class="card guide sec"><div class="h2">Cumulative L-level quizzes (one subject only)</div><div class="scroll"><table>
     <tr><th>Subject</th><th>Level</th><th>Covers</th><th>Qs</th><th>Timing</th></tr>
-    ${SUBJECTS.map((s) => s.blocks.map((b, i) => `<tr><td>${i ? "" : `<b>${esc(s.name)}</b>`}</td><td>L${b.L.lv}</td><td>${b.L.qs ? `${s.unit} 1–${b.L.top}: ` : ""}${esc(b.L.scope)} (rows 1–${b.to})</td><td>${b.L.qs || "—"}</td><td>${b.L.sunday ? `Sunday class ${long(b.L.sunday)}` : b.L.lv === 1 ? "1 day after final R completion" : `${b.L.gap} days after L${b.L.lv - 1}`}</td></tr>`).join("")).join("")}</table></div>
+    ${SUBJECTS.map((s) => s.blocks.map((b, i) => `<tr><td>${i ? "" : `<b>${esc(s.name)}</b>`}</td><td>L${b.L.lv}</td><td>${b.L.qs ? `${s.unit} 1–${b.L.top}: ` : ""}${esc(b.L.scope)} (rows 1–${b.to})</td><td>${b.L.qs || "—"}</td><td>${s.id === "ca" ? `End of month · ${long(b.L.sunday)}` : b.L.sunday ? `Sunday class ${long(b.L.sunday)}` : b.L.lv === 1 ? "1 day after final R completion" : `${b.L.gap} days after L${b.L.lv - 1}`}</td></tr>`).join("")).join("")}</table></div>
     <ul><li>L labels show cumulative coverage, not difficulty. Pick difficulty in your quiz app.</li><li>Mixed-subject mocks are reserved for after May 2027.</li></ul></div>`;
 }
 
@@ -890,6 +946,15 @@ document.addEventListener("input", (e) => {
   }
 });
 document.addEventListener("change", (e) => {
+  const caForm = e.target.closest("[data-ca-review]");
+  if (caForm) {
+    const key = caForm.dataset.caReview;
+    const date = caForm.d.value || (caForm.dn.checked ? today() : "");
+    S.l[key] = { date, done: caForm.dn.checked };
+    save();
+    render();
+    return;
+  }
   const f = e.target.closest("[data-lform]");
   if (!f) return;
   const [sid, lv] = f.dataset.lform.split("|");
