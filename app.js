@@ -29,34 +29,31 @@ function buildCurrentAffairs() {
     "Dec",
   ];
   const wds = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const days = [];
+  const rows = [];
   const cursor = new Date(2027, 0, 1);
   const end = new Date(2027, 11, 31);
   while (cursor <= end) {
-    days.push({
-      y: cursor.getFullYear(),
-      m: cursor.getMonth(),
-      d: cursor.getDate(),
-      wd: cursor.getDay(),
-    });
+    rows.push(
+      `${pad(cursor.getDate())} ${months[cursor.getMonth()]} 2027 · ${wds[cursor.getDay()]}`,
+    );
     cursor.setDate(cursor.getDate() + 1);
   }
-  const label = (x) => `${pad(x.d)} ${months[x.m]} ${x.y} · ${wds[x.wd]}`;
-  const ymdOf = (x) => `${x.y}-${pad(x.m + 1)}-${pad(x.d)}`;
-  const rows = days.map(label);
+  // L levels every 15 days, cumulative — same pattern as other subjects
   const L = [];
   const gaps = [];
-  let start = 0;
-  days.forEach((day, i) => {
-    const last = i === days.length - 1;
-    if (day.wd !== 0 && !last) return;
-    const chunk = days.slice(start, i + 1);
-    const sun = day.wd === 0 ? day : { y: 2028, m: 0, d: 3, wd: 0 };
-    const scope = `Sunday class · ${pad(sun.d)} ${months[sun.m]} ${sun.y} · revise ${label(chunk[0])} to ${label(chunk[chunk.length - 1])}`;
-    L.push([i + 1, i + 1, 0, scope, ymdOf(sun)]);
-    gaps.push(7);
-    start = i + 1;
-  });
+  const step = 7;
+  const gapPattern = [1, 7, 15, 15, 20, 20, 25, 25, 30, 30];
+  let to = step;
+  let li = 0;
+  while (to < rows.length) {
+    L.push([to, to, `01 Jan 2027 to day ${to} (${rows[to - 1]})`]);
+    gaps.push(gapPattern[Math.min(li, gapPattern.length - 1)]);
+    to += step;
+    li++;
+  }
+  // final level covers remaining days through 31 Dec
+  L.push([rows.length, rows.length, `01 Jan 2027 to 31 Dec 2027`]);
+  gaps.push(gapPattern[Math.min(li, gapPattern.length - 1)]);
   return { rows, L, gaps };
 }
 const CA = buildCurrentAffairs();

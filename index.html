@@ -5,8 +5,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Ultimate Reminder | Banking Revision Tracker</title>
-  <meta name="claude:search"
-    content="A minimal revision tracker for bank exam preparation. Track R1 to R6 spaced-repetition revisions for 420 subtopics across General Awareness, Reasoning, English and Maths, plus cumulative L-level quizzes. Clean light and dark interface with a daily due list, progress bars and local saving. Similar to a spaced repetition planner or study checklist.">
+  <meta name="description"
+    content="Banking exam revision tracker with R1–R6 spaced repetition, Current Affairs 2027, and L-level checkpoints.">
+  <link rel="icon" type="image/png" sizes="32x32" href="icon.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icon.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
 </head>
 
@@ -14,12 +17,12 @@
   <div class="app">
     <aside class="side" id="side">
       <div class="brand">
-        <div class="logo" aria-hidden="true">R</div>
-        <div><strong>The Ultimate Reminder</strong><span>Banking Revision Tracker</span></div>
+        <img class="logo" src="icon.png" width="36" height="36" alt="Logo">
+        <div><strong>The Ultimate Reminder</strong></div>
       </div>
       <nav id="nav" aria-label="Sections"></nav>
       <div class="side-foot">
-        <button class="ghost" id="theme">Toggle theme</button>
+        <button class="ghost" id="theme"></button>
         <button class="ghost" id="export">Export backup</button>
         <label class="ghost filebtn">Import backup<input type="file" id="import" accept="application/json"
             hidden></label>

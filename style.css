@@ -116,11 +116,11 @@ button {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-weight: 700
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  background: var(--surface)
 }
 
 #nav {
@@ -950,12 +950,11 @@ textarea {
 }
 
 .logo {
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   border: 1px solid var(--accent);
-  color: var(--accent);
-  font-size: 1rem;
-  box-shadow: 0 0 12px rgba(57, 255, 120, .12)
+  box-shadow: 0 0 12px rgba(57, 255, 120, .25);
+  object-fit: cover
 }
 
 .nav-i {
