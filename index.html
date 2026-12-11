@@ -1,49 +1,54 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Ultimate Reminder | Banking Revision Tracker</title>
-<meta name="claude:search" content="A minimal revision tracker for bank exam preparation. Track R1 to R6 spaced-repetition revisions for 420 subtopics across General Awareness, Reasoning, English and Maths, plus cumulative L-level quizzes. Clean light and dark interface with a daily due list, progress bars and local saving. Similar to a spaced repetition planner or study checklist.">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Ultimate Reminder | Banking Revision Tracker</title>
+  <meta name="claude:search"
+    content="A minimal revision tracker for bank exam preparation. Track R1 to R6 spaced-repetition revisions for 420 subtopics across General Awareness, Reasoning, English and Maths, plus cumulative L-level quizzes. Clean light and dark interface with a daily due list, progress bars and local saving. Similar to a spaced repetition planner or study checklist.">
+  <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-<div class="app">
-  <aside class="side" id="side">
-    <div class="brand">
-      <div class="logo" aria-hidden="true">R</div>
-      <div><strong>The Ultimate Reminder</strong><span>Banking Revision Tracker</span></div>
-    </div>
-    <nav id="nav" aria-label="Sections"></nav>
-    <div class="side-foot">
-      <button class="ghost" id="theme">Toggle theme</button>
-      <button class="ghost" id="export">Export backup</button>
-      <label class="ghost filebtn">Import backup<input type="file" id="import" accept="application/json" hidden></label>
-      <button class="ghost danger" id="reset">Reset all</button>
-      <p class="saved" id="saved">Saved in this browser</p>
-    </div>
-  </aside>
+  <div class="app">
+    <aside class="side" id="side">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">R</div>
+        <div><strong>The Ultimate Reminder</strong><span>Banking Revision Tracker</span></div>
+      </div>
+      <nav id="nav" aria-label="Sections"></nav>
+      <div class="side-foot">
+        <button class="ghost" id="theme">Toggle theme</button>
+        <button class="ghost" id="export">Export backup</button>
+        <label class="ghost filebtn">Import backup<input type="file" id="import" accept="application/json"
+            hidden></label>
+        <button class="ghost danger" id="reset">Reset all</button>
+        <p class="saved" id="saved">Saved in this browser</p>
+      </div>
+    </aside>
 
-  <main class="main">
-    <header class="top">
-      <button class="menu" id="menu" aria-label="Menu">☰</button>
-      <h1 id="title"></h1>
-      <span class="today" id="todaylbl"></span>
-    </header>
-    <section id="view" aria-live="polite"></section>
-  </main>
-</div>
-
-<div class="pop" id="pop" hidden role="dialog" aria-label="Edit revision date">
-  <div class="pop-t" id="pop-t"></div>
-  <label>Completed on<input type="date" id="pop-d"></label>
-  <div class="pop-b">
-    <button class="primary" id="pop-save">Mark done</button>
-    <button class="ghost" id="pop-clear">Clear</button>
-    <button class="ghost" id="pop-x">Cancel</button>
+    <main class="main">
+      <header class="top">
+        <button class="menu" id="menu" aria-label="Menu">☰</button>
+        <h1 id="title"></h1>
+        <span class="today" id="todaylbl"></span>
+      </header>
+      <section id="view" aria-live="polite"></section>
+    </main>
   </div>
-</div>
-<div class="toast" id="toast" hidden></div>
-<script src="app.js"></script>
+
+  <div class="pop" id="pop" hidden role="dialog" aria-label="Edit revision date">
+    <div class="pop-t" id="pop-t"></div>
+    <label>Completed on<input type="date" id="pop-d"></label>
+    <div class="pop-b">
+      <button class="primary" id="pop-save">Mark done</button>
+      <button class="ghost" id="pop-clear">Clear</button>
+      <button class="ghost" id="pop-x">Cancel</button>
+    </div>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+  <script src="app.js"></script>
 </body>
+
 </html>
